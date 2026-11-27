@@ -1,0 +1,135 @@
+'use strict';
+// =====================================================================
+//  효과음 - Web Audio API 로 실시간 합성 (음원 파일 없음)
+//  브라우저 정책상 첫 키 입력/클릭 때 sfx.init() 으로 오디오를 켭니다.
+// =====================================================================
+const sfx = (() => {
+  const VOLUME = 0.6;
+  let ac = null, master, noiseBuf;
+  let engOsc, engOsc2, engFilter, engGain, skidFilter, skidGain;
+  let muted = localStorage.getItem('zd_mute') === '1';
+  const last = {};
+
+  function init() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ac = new AC();
+    master = ac.createGain();
+    master.gain.value = muted ? 0 : VOLUME;
+    const comp = ac.createDynamicsCompressor();
+    master.connect(comp); comp.connect(ac.destination);
+
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+    // 엔진 (지속음)
+    engOsc = ac.createOscillator(); engOsc.type = 'sawtooth';
+    engOsc2 = ac.createOscillator(); engOsc2.type = 'square';
+    engFilter = ac.createBiquadFilter(); engFilter.type = 'lowpass'; engFilter.frequency.value = 400;
+    engGain = ac.createGain(); engGain.gain.value = 0;
+    engOsc.connect(engFilter); engOsc2.connect(engFilter); engFilter.connect(engGain); engGain.connect(master);
+    engOsc.start(); engOsc2.start();
+
+    // 타이어 스키드 (지속음)
+    const skid = ac.createBufferSource(); skid.buffer = noiseBuf; skid.loop = true;
+    skidFilter = ac.createBiquadFilter(); skidFilter.type = 'bandpass'; skidFilter.frequency.value = 1800; skidFilter.Q.value = 5;
+    skidGain = ac.createGain(); skidGain.gain.value = 0;
+    skid.connect(skidFilter); skidFilter.connect(skidGain); skidGain.connect(master);
+    skid.start();
+  }
+
+  const ok = (name, ms) => {
+    if (!ac || muted) return false;
+    const now = performance.now();
+    if (name && last[name] && now - last[name] < ms) return false;
+    if (name) last[name] = now;
+    return true;
+  };
+
+  function noise(dur, o = {}) {
+    const t = ac.currentTime + (o.delay || 0);
+    const src = ac.createBufferSource(); src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter();
+    f.type = o.type || 'lowpass'; f.Q.value = o.q || 1;
+    f.frequency.setValueAtTime(o.freq || 1000, t);
+    if (o.freqEnd) f.frequency.exponentialRampToValueAtTime(o.freqEnd, t + dur);
+    const gn = ac.createGain();
+    gn.gain.setValueAtTime(0.0001, t);
+    gn.gain.exponentialRampToValueAtTime(o.gain || 0.4, t + (o.attack || 0.003));
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(gn); gn.connect(master);
+    src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.05);
+  }
+
+  function tone(freq, dur, o = {}) {
+    const t = ac.currentTime + (o.delay || 0);
+    const osc = ac.createOscillator(); osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    if (o.freqEnd) osc.frequency.exponentialRampToValueAtTime(o.freqEnd, t + dur);
+    const gn = ac.createGain();
+    gn.gain.setValueAtTime(0.0001, t);
+    gn.gain.exponentialRampToValueAtTime(o.gain || 0.3, t + (o.attack || 0.005));
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gn); gn.connect(master);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  }
+
+  return {
+    init,
+    get muted() { return muted; },
+    toggleMute() {
+      muted = !muted;
+      localStorage.setItem('zd_mute', muted ? '1' : '0');
+      if (master) master.gain.setTargetAtTime(muted ? 0 : VOLUME, ac.currentTime, 0.02);
+    },
+
+    // 매 프레임: 엔진음 / 스키드음
+    update(speed, throttle, drifting, active) {
+      if (!ac) return;
+      const t = ac.currentTime;
+      engGain.gain.setTargetAtTime(active ? 0.06 + (throttle ? 0.05 : 0) : 0, t, 0.08);
+      const f = 42 + speed * 0.17 + (throttle ? 12 : 0);
+      engOsc.frequency.setTargetAtTime(f, t, 0.06);
+      engOsc2.frequency.setTargetAtTime(f * 0.5, t, 0.06);
+      engFilter.frequency.setTargetAtTime(280 + speed * 1.4 + (throttle ? 350 : 0), t, 0.08);
+      skidGain.gain.setTargetAtTime(active && drifting ? 0.07 + Math.min(0.08, speed / 6000) : 0, t, 0.05);
+      skidFilter.frequency.setTargetAtTime(1400 + speed * 0.9, t, 0.1);
+    },
+
+    hit()    { if (!ok('hit', 35)) return; tone(120, 0.13, { gain: 0.5, freqEnd: 45 }); noise(0.09, { freq: 900, gain: 0.3 }); },
+    splat()  { if (!ok('splat', 45)) return; noise(0.28, { freq: 1800, freqEnd: 250, gain: 0.55 }); tone(85, 0.16, { gain: 0.45, freqEnd: 38 }); },
+    stone()  { if (!ok('stone', 50)) return; noise(0.13, { type: 'bandpass', freq: 2600, q: 2, gain: 0.35 }); tone(340, 0.07, { type: 'triangle', gain: 0.15, freqEnd: 170 }); },
+    boom()   { if (!ok('boom', 60)) return; noise(0.9, { freq: 900, freqEnd: 60, gain: 0.9 }); tone(62, 0.6, { gain: 0.6, freqEnd: 24 }); },
+    crash(v) { if (!ok('crash', 150)) return; const k = Math.min(1, v / 500); noise(0.3, { type: 'bandpass', freq: 1100, q: 0.8, gain: 0.25 + 0.4 * k }); tone(70, 0.2, { gain: 0.1 + 0.4 * k, freqEnd: 35 }); },
+    spit()   { if (!ok('spit', 80)) return; noise(0.16, { type: 'bandpass', freq: 600, freqEnd: 1900, q: 3, gain: 0.25 }); },
+    acid()   { if (!ok('acid', 80)) return; noise(0.35, { type: 'highpass', freq: 2200, gain: 0.3 }); tone(210, 0.2, { type: 'square', gain: 0.1, freqEnd: 90 }); },
+    hurt()   { if (!ok('hurt', 320)) return; noise(0.1, { type: 'bandpass', freq: 3000, q: 4, gain: 0.2 }); tone(150, 0.1, { type: 'square', gain: 0.08, freqEnd: 110 }); },
+    groan()  { if (!ok('groan', 900)) return; tone(95 + Math.random() * 35, 0.7, { type: 'sawtooth', gain: 0.05, freqEnd: 65, attack: 0.15 }); },
+    pickup() { if (!ok()) return; tone(660, 0.1, { type: 'triangle', gain: 0.25 }); tone(990, 0.16, { type: 'triangle', gain: 0.25, delay: 0.08 }); },
+    combo(n) {
+      if (!ok()) return;
+      const base = 520 + Math.min(n, 40) * 8;
+      [1, 1.25, 1.5, 2].forEach((m, i) => tone(base * m, 0.14, { type: 'triangle', gain: 0.2, delay: i * 0.06 }));
+    },
+    xp()     { if (!ok('xp', 40)) return; tone(1200 + Math.random() * 300, 0.06, { type: 'triangle', gain: 0.08 }); },
+    levelUp() { if (!ok()) return; [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i === 4 ? 0.4 : 0.12, { type: 'triangle', gain: 0.2, delay: i * 0.07 })); },
+    shoot()   { if (!ok('shoot', 55)) return; noise(0.05, { type: 'bandpass', freq: 2500, q: 1.5, gain: 0.16 }); tone(180, 0.04, { type: 'square', gain: 0.05, freqEnd: 90 }); },
+    saw()     { if (!ok('saw', 90)) return; noise(0.08, { type: 'highpass', freq: 3500, gain: 0.15 }); tone(900, 0.06, { type: 'sawtooth', gain: 0.04, freqEnd: 600 }); },
+    launch()  { if (!ok('launch', 80)) return; noise(0.12, { freq: 600, freqEnd: 200, gain: 0.3 }); tone(120, 0.1, { gain: 0.2, freqEnd: 60 }); },
+    harpoon() { if (!ok('harpoon', 80)) return; tone(700, 0.15, { type: 'triangle', gain: 0.15, freqEnd: 250 }); noise(0.06, { type: 'highpass', freq: 3000, gain: 0.12 }); },
+    weapon()  { if (!ok()) return; [440, 660, 880, 1320].forEach((f, i) => tone(f, 0.1, { type: 'square', gain: 0.12, delay: i * 0.06 })); },
+    flame()   { if (!ok('flame', 110)) return; noise(0.16, { freq: 900, freqEnd: 400, gain: 0.18 }); },
+    freeze()  { if (!ok('freeze', 70)) return; tone(1800, 0.12, { type: 'sine', gain: 0.1, freqEnd: 2600 }); noise(0.08, { type: 'highpass', freq: 5000, gain: 0.1 }); },
+    shatter() { if (!ok('shatter', 50)) return; noise(0.25, { type: 'highpass', freq: 3000, gain: 0.35 }); tone(2400, 0.1, { type: 'triangle', gain: 0.1, freqEnd: 1200 }); },
+    siren()   { if (!ok()) return; for (let i = 0; i < 3; i++) tone(500, 0.35, { type: 'sawtooth', gain: 0.07, freqEnd: 900, delay: i * 0.38 }); },
+    jet()     { if (!ok()) return; noise(1.6, { type: 'bandpass', freq: 400, freqEnd: 2400, q: 0.7, gain: 0.35, attack: 0.5 }); },
+    clear()  { if (!ok()) return; [523, 659, 784, 1047].forEach((f, i) => tone(f, i === 3 ? 0.5 : 0.16, { type: 'square', gain: 0.13, delay: i * 0.12 })); },
+    start()  { if (!ok()) return; tone(220, 0.35, { type: 'sawtooth', gain: 0.1, freqEnd: 440 }); },
+    buy()    { if (!ok()) return; tone(880, 0.08, { type: 'square', gain: 0.12 }); tone(1320, 0.12, { type: 'square', gain: 0.12, delay: 0.06 }); },
+    deny()   { if (!ok()) return; tone(150, 0.18, { type: 'square', gain: 0.14 }); },
+    carExplode() { if (!ok()) return; noise(1.4, { freq: 1200, freqEnd: 40, gain: 1 }); tone(55, 1, { gain: 0.7, freqEnd: 20 }); },
+    over()   { if (!ok()) return; [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, { type: 'triangle', gain: 0.18, delay: i * 0.22 })); },
+  };
+})();

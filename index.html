@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Zombie Drift - Prototype</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; background: #000; overflow: hidden;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<!-- 엔진 -->
+<script src="js/engine/canvas.js"></script>
+<script src="js/engine/util.js"></script>
+<script src="js/engine/sprites.js"></script>
+<script src="js/engine/audio.js"></script>
+<script src="js/engine/input.js"></script>
+<script src="js/engine/physics.js"></script>
+<script src="js/engine/camera.js"></script>
+<!-- 설정 / 월드 / 객체 -->
+<script src="js/config.js"></script>
+<script src="js/world/world.js"></script>
+<script src="js/fx/effects.js"></script>
+<script src="js/objects/prop.js"></script>
+<script src="js/objects/tree.js"></script>
+<script src="js/objects/car.js"></script>
+<script src="js/objects/zombie.js"></script>
+<script src="js/objects/corpse.js"></script>
+<script src="js/objects/projectile.js"></script>
+<script src="js/objects/pickup.js"></script>
+<script src="js/objects/xpOrb.js"></script>
+<script src="js/objects/weapons.js"></script>
+<script src="js/objects/airstrike.js"></script>
+<!-- 게임 흐름 / UI -->
+<script src="js/game/game.js"></script>
+<script src="js/game/update.js"></script>
+<script src="js/game/render.js"></script>
+<script src="js/ui/hud.js"></script>
+<script src="js/ui/screens.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
