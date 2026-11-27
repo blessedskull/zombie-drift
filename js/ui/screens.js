@@ -23,7 +23,7 @@ function drawTitle() {
     'PC  W A S D / 방향키 · Space/Shift 드리프트',
     '드리프트를 길게 누르면 빙글빙글 스핀!',
     'P 일시정지 · M 소리 켜기/끄기',
-    '모바일  화면 하단 버튼으로 조작',
+    '모바일  오른쪽 방향패드 · 왼쪽 드리프트',
   ];
   lines.forEach((l, i) => hudText(l, VW / 2, y + 170 + i * 28, 15, i >= 5 ? '#9aa3b2' : '#d7dbe2', 'center', 600));
   if (Math.floor(performance.now() / 500) % 2 === 0) hudText('터치 / Enter 로 시작', VW / 2, y + 452, 24, '#fff', 'center', 800);

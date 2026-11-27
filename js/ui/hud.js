@@ -29,20 +29,13 @@ function bar(x, y, w, h, frac, color, label) {
 
 function drawHUD() {
   const c = car;
-  // 좌상단: 페이즈 / 처치 진행 / 콤보  (내구도·경험치는 차 아래에 표시)
+  // 좌상단: 페이즈 / 처치 진행 / 장착 무기  (내구도·경험치는 차 아래, 콤보는 차 옆에 표시)
   const lw = 230;
   hudText(`PHASE ${stats.phase}`, 16, 12, 26, '#ffd34d');
   bar(16, 46, lw, 16, stats.phaseKills / stats.quota, '#d9534f', `처치 ${Math.min(stats.phaseKills, stats.quota)} / ${stats.quota}`);
 
-  if (stats.combo > 1) {
-    const bonus = comboBonus(stats.combo);
-    hudText(`${stats.combo} COMBO`, 16, 74, 24, stats.combo >= COMBO_MIN ? '#ffb347' : '#fff');
-    ctx.fillStyle = '#ffb347'; ctx.fillRect(18, 104, 130 * (stats.comboT / COMBO_WINDOW), 4);
-    hudText(bonus > 0 ? `보너스 +${bonus} EXP 예정` : `${COMBO_MIN}콤보부터 보너스`, 18, 112, 12, '#e8d7b8', 'left', 600);
-  }
-
   // 장착 무기 목록
-  let wy = 134;
+  let wy = 74;
   for (const id of WEAPON_IDS) {
     const lv = car.weapons[id];
     if (!lv) continue;
@@ -126,18 +119,81 @@ function drawCarGauges(sx, sy) {
   ctx.fillRect(x, y + 8, w * clamp(stats.xp / need, 0, 1), 3);
   // 레벨 표시
   hudText(`Lv.${stats.level}`, x - 6, y + 5, 12, glow > 0 ? '#ffffff' : '#9fdcff', 'right', 800, 'middle');
+  drawCarCombo(sx, sy);
+}
+
+// 차 오른쪽 옆에 콤보 표시 (처치할 때마다 톡 튀는 효과 + 남은 시간 막대)
+function drawCarCombo(sx, sy) {
+  if (stats.combo < 2) return;
+  const k = car.scale || 1;
+  const x = Math.round(Math.min(VW - 96, sx + 36 * k)), y = Math.round(sy - 14 * k);
+  const hot = stats.combo >= COMBO_MIN;
+  const pop = clamp((stats.comboT - (COMBO_WINDOW - 0.15)) / 0.15, 0, 1);   // 방금 처치했으면 크게
+  const size = Math.min(30, 17 + Math.log2(stats.combo) * 2) * (1 + pop * 0.35);
+  hudText(`${stats.combo}`, x, y, size, hot ? '#ffb347' : '#ffffff', 'left', 900, 'middle');
+  ctx.font = `900 ${size}px system-ui, sans-serif`;
+  const nw = ctx.measureText(`${stats.combo}`).width;
+  hudText('COMBO', x + nw + 4, y + 2, 11, hot ? '#ffd9a0' : '#cfd3da', 'left', 800, 'middle');
+  // 남은 콤보 시간
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x, y + size * 0.5 + 2, 64, 4);
+  ctx.fillStyle = hot ? '#ffb347' : '#ffffff';
+  ctx.fillRect(x, y + size * 0.5 + 2, 64 * clamp(stats.comboT / COMBO_WINDOW, 0, 1), 4);
+  const bonus = comboBonus(stats.combo);
+  hudText(bonus > 0 ? `+${bonus} EXP` : `${COMBO_MIN}콤보부터 보너스`, x, y + size * 0.5 + 14, 10, '#e8d7b8', 'left', 700, 'middle');
 }
 
 function drawTouchButtons() {
-  for (const b of touchButtons()) {
-    const on = touchKeys[b.code];
-    ctx.fillStyle = on ? 'rgba(232,163,61,0.55)' : 'rgba(255,255,255,0.12)';
-    rrect(ctx, b.x, b.y, b.w, b.h, 14); ctx.fill();
-    ctx.strokeStyle = on ? '#e8a33d' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
-    rrect(ctx, b.x, b.y, b.w, b.h, 14); ctx.stroke();
-    const big = b.label.length <= 1;
-    hudText(b.label, b.x + b.w / 2, b.y + b.h / 2, big ? 34 : 15, '#fff', 'center', 800, 'middle');
+  const { pad, drift } = touchLayout();
+  // ---- 오른쪽: 4방향 패드 ----
+  ctx.fillStyle = 'rgba(255,255,255,0.1)';
+  ctx.beginPath(); ctx.arc(pad.cx, pad.cy, pad.r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+  // 눌린 방향 부채꼴 강조
+  const dirs = [
+    { code: 'ArrowUp',    a: -Math.PI / 2, label: '▲', sub: '가속' },
+    { code: 'ArrowDown',  a: Math.PI / 2,  label: '▼', sub: '브레이크' },
+    { code: 'ArrowLeft',  a: Math.PI,      label: '◀', sub: '' },
+    { code: 'ArrowRight', a: 0,            label: '▶', sub: '' },
+  ];
+  for (const d of dirs) {
+    if (!touchKeys[d.code]) continue;
+    ctx.fillStyle = 'rgba(232,163,61,0.5)';
+    ctx.beginPath(); ctx.moveTo(pad.cx, pad.cy); ctx.arc(pad.cx, pad.cy, pad.r, d.a - Math.PI / 4, d.a + Math.PI / 4); ctx.closePath(); ctx.fill();
   }
+  // 구분선 (X자)
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 1.5;
+  for (const a of [Math.PI / 4, -Math.PI / 4]) {
+    ctx.beginPath(); ctx.moveTo(pad.cx - Math.cos(a) * pad.r, pad.cy - Math.sin(a) * pad.r); ctx.lineTo(pad.cx + Math.cos(a) * pad.r, pad.cy + Math.sin(a) * pad.r); ctx.stroke();
+  }
+  for (const d of dirs) {
+    const lx = pad.cx + Math.cos(d.a) * pad.r * 0.62, ly = pad.cy + Math.sin(d.a) * pad.r * 0.62;
+    hudText(d.label, lx, ly - (d.sub ? 5 : 0), 26, touchKeys[d.code] ? '#ffe0a8' : '#fff', 'center', 800, 'middle');
+    if (d.sub) hudText(d.sub, lx, ly + 15, 11, '#d7dbe2', 'center', 700, 'middle');
+  }
+  // 엄지 위치
+  if (padThumb) {
+    let dx = padThumb.x - pad.cx, dy = padThumb.y - pad.cy;
+    const d = Math.hypot(dx, dy), m = pad.r * 0.75;
+    if (d > m) { dx = dx / d * m; dy = dy / d * m; }
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.arc(pad.cx + dx, pad.cy + dy, 22, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // ---- 왼쪽: 드리프트 버튼 (스핀 게이지 포함) ----
+  const on = touchKeys.Space;
+  ctx.fillStyle = on ? 'rgba(127,216,255,0.4)' : 'rgba(255,255,255,0.12)';
+  rrect(ctx, drift.x, drift.y, drift.w, drift.h, 18); ctx.fill();
+  if (car.spinK > 0) {   // 길게 누를수록 아래에서 차오르는 스핀 게이지
+    const fh = drift.h * car.spinK;
+    ctx.save(); rrect(ctx, drift.x, drift.y, drift.w, drift.h, 18); ctx.clip();
+    ctx.fillStyle = car.spinK >= 1 ? 'rgba(255,127,216,0.55)' : 'rgba(183,140,255,0.45)';
+    ctx.fillRect(drift.x, drift.y + drift.h - fh, drift.w, fh);
+    ctx.restore();
+  }
+  ctx.strokeStyle = on ? '#7fd8ff' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
+  rrect(ctx, drift.x, drift.y, drift.w, drift.h, 18); ctx.stroke();
+  hudText('드리프트', drift.x + drift.w / 2, drift.y + drift.h / 2 - 8, 18, '#fff', 'center', 900, 'middle');
+  hudText('길게: 스핀', drift.x + drift.w / 2, drift.y + drift.h / 2 + 16, 11, '#cfd3da', 'center', 700, 'middle');
 }
 
 function drawMinimap() {
