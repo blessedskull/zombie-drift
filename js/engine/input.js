@@ -23,37 +23,30 @@ canvas.addEventListener('mousedown', (e) => { const [x, y] = toGame(e.clientX, e
 // ---------- 터치 조작 (터치 기기에서만 표시) ----------
 const touchKeys = {};
 let isTouch = false;
-// 모바일 조작: 오른쪽 = 4방향 패드 (위 가속 / 아래 브레이크 / 좌우 핸들, 대각선은 두 방향 동시)
-//              왼쪽   = 드리프트 버튼 (길게 누르면 스핀)
+// 모바일 조작: 왼쪽 = 가속 / 브레이크 / 드리프트,  오른쪽 = 좌우 핸들
 const TOUCH_CODES = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
-let padThumb = null;   // 패드 위 엄지 위치 (그리기용)
-function touchLayout() {
-  const r = 88;
-  return {
-    pad: { cx: VW - 16 - r, cy: VH - 30 - r, r },
-    drift: { x: 16, y: VH - 30 - 160, w: 118, h: 160 },
-  };
+function touchButtons() {
+  const by = VH - 30;
+  return [
+    // 왼쪽 (왼손 엄지)
+    { code: 'ArrowUp',    label: '가속',     x: 16,           y: by - 170, w: 104, h: 170 },
+    { code: 'Space',      label: '드리프트', x: 128,          y: by - 170, w: 92,  h: 100, sub: '길게: 스핀' },
+    { code: 'ArrowDown',  label: '브레이크', x: 128,          y: by - 62,  w: 92,  h: 62 },
+    // 오른쪽 (오른손 엄지)
+    { code: 'ArrowLeft',  label: '◀',        x: VW - 16 - 200, y: by - 130, w: 96,  h: 130 },
+    { code: 'ArrowRight', label: '▶',        x: VW - 16 - 96,  y: by - 130, w: 96,  h: 130 },
+  ];
 }
 function updateTouches(e) {
   e.preventDefault();
   isTouch = true;
   for (const c of TOUCH_CODES) touchKeys[c] = false;
-  padThumb = null;
   if (state !== 'play') return;
-  const { pad, drift } = touchLayout();
   for (const t of e.touches) {
     const [x, y] = toGame(t.clientX, t.clientY);
-    if (x >= drift.x - 10 && x <= drift.x + drift.w + 10 && y >= drift.y - 10 && y <= drift.y + drift.h + 10) { touchKeys.Space = true; continue; }
-    const dx = x - pad.cx, dy = y - pad.cy, d = Math.hypot(dx, dy);
-    if (d > pad.r * 1.4) continue;            // 패드 바깥 (여유 있게 판정)
-    padThumb = { x, y };
-    if (d < pad.r * 0.18) continue;           // 가운데 데드존
-    // 8방향: 축 성분이 충분하면 그 방향 ON → 대각선이면 두 방향 동시
-    const k = 0.38;
-    if (dy < -d * k) touchKeys.ArrowUp = true;
-    if (dy > d * k) touchKeys.ArrowDown = true;
-    if (dx < -d * k) touchKeys.ArrowLeft = true;
-    if (dx > d * k) touchKeys.ArrowRight = true;
+    for (const b of touchButtons()) {
+      if (x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6) touchKeys[b.code] = true;
+    }
   }
 }
 canvas.addEventListener('touchstart', (e) => {

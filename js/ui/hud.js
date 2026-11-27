@@ -143,57 +143,25 @@ function drawCarCombo(sx, sy) {
 }
 
 function drawTouchButtons() {
-  const { pad, drift } = touchLayout();
-  // ---- 오른쪽: 4방향 패드 ----
-  ctx.fillStyle = 'rgba(255,255,255,0.1)';
-  ctx.beginPath(); ctx.arc(pad.cx, pad.cy, pad.r, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.stroke();
-  // 눌린 방향 부채꼴 강조
-  const dirs = [
-    { code: 'ArrowUp',    a: -Math.PI / 2, label: '▲', sub: '가속' },
-    { code: 'ArrowDown',  a: Math.PI / 2,  label: '▼', sub: '브레이크' },
-    { code: 'ArrowLeft',  a: Math.PI,      label: '◀', sub: '' },
-    { code: 'ArrowRight', a: 0,            label: '▶', sub: '' },
-  ];
-  for (const d of dirs) {
-    if (!touchKeys[d.code]) continue;
-    ctx.fillStyle = 'rgba(232,163,61,0.5)';
-    ctx.beginPath(); ctx.moveTo(pad.cx, pad.cy); ctx.arc(pad.cx, pad.cy, pad.r, d.a - Math.PI / 4, d.a + Math.PI / 4); ctx.closePath(); ctx.fill();
+  for (const b of touchButtons()) {
+    const on = touchKeys[b.code];
+    const accent = b.code === 'Space' ? '127,216,255' : b.code === 'ArrowDown' ? '255,91,77' : b.code === 'ArrowUp' ? '76,217,100' : '232,163,61';
+    ctx.fillStyle = on ? `rgba(${accent},0.45)` : 'rgba(255,255,255,0.12)';
+    rrect(ctx, b.x, b.y, b.w, b.h, 16); ctx.fill();
+    if (b.code === 'Space' && car.spinK > 0) {   // 길게 누를수록 아래에서 차오르는 스핀 게이지
+      const fh = b.h * car.spinK;
+      ctx.save(); rrect(ctx, b.x, b.y, b.w, b.h, 16); ctx.clip();
+      ctx.fillStyle = car.spinK >= 1 ? 'rgba(255,127,216,0.55)' : 'rgba(183,140,255,0.45)';
+      ctx.fillRect(b.x, b.y + b.h - fh, b.w, fh);
+      ctx.restore();
+    }
+    ctx.strokeStyle = on ? `rgb(${accent})` : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
+    rrect(ctx, b.x, b.y, b.w, b.h, 16); ctx.stroke();
+    const big = b.label.length <= 1;
+    const cy = b.y + b.h / 2 - (b.sub ? 8 : 0);
+    hudText(b.label, b.x + b.w / 2, cy, big ? 38 : 16, '#fff', 'center', 900, 'middle');
+    if (b.sub) hudText(b.sub, b.x + b.w / 2, cy + 20, 10, '#cfd3da', 'center', 700, 'middle');
   }
-  // 구분선 (X자)
-  ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 1.5;
-  for (const a of [Math.PI / 4, -Math.PI / 4]) {
-    ctx.beginPath(); ctx.moveTo(pad.cx - Math.cos(a) * pad.r, pad.cy - Math.sin(a) * pad.r); ctx.lineTo(pad.cx + Math.cos(a) * pad.r, pad.cy + Math.sin(a) * pad.r); ctx.stroke();
-  }
-  for (const d of dirs) {
-    const lx = pad.cx + Math.cos(d.a) * pad.r * 0.62, ly = pad.cy + Math.sin(d.a) * pad.r * 0.62;
-    hudText(d.label, lx, ly - (d.sub ? 5 : 0), 26, touchKeys[d.code] ? '#ffe0a8' : '#fff', 'center', 800, 'middle');
-    if (d.sub) hudText(d.sub, lx, ly + 15, 11, '#d7dbe2', 'center', 700, 'middle');
-  }
-  // 엄지 위치
-  if (padThumb) {
-    let dx = padThumb.x - pad.cx, dy = padThumb.y - pad.cy;
-    const d = Math.hypot(dx, dy), m = pad.r * 0.75;
-    if (d > m) { dx = dx / d * m; dy = dy / d * m; }
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    ctx.beginPath(); ctx.arc(pad.cx + dx, pad.cy + dy, 22, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // ---- 왼쪽: 드리프트 버튼 (스핀 게이지 포함) ----
-  const on = touchKeys.Space;
-  ctx.fillStyle = on ? 'rgba(127,216,255,0.4)' : 'rgba(255,255,255,0.12)';
-  rrect(ctx, drift.x, drift.y, drift.w, drift.h, 18); ctx.fill();
-  if (car.spinK > 0) {   // 길게 누를수록 아래에서 차오르는 스핀 게이지
-    const fh = drift.h * car.spinK;
-    ctx.save(); rrect(ctx, drift.x, drift.y, drift.w, drift.h, 18); ctx.clip();
-    ctx.fillStyle = car.spinK >= 1 ? 'rgba(255,127,216,0.55)' : 'rgba(183,140,255,0.45)';
-    ctx.fillRect(drift.x, drift.y + drift.h - fh, drift.w, fh);
-    ctx.restore();
-  }
-  ctx.strokeStyle = on ? '#7fd8ff' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
-  rrect(ctx, drift.x, drift.y, drift.w, drift.h, 18); ctx.stroke();
-  hudText('드리프트', drift.x + drift.w / 2, drift.y + drift.h / 2 - 8, 18, '#fff', 'center', 900, 'middle');
-  hudText('길게: 스핀', drift.x + drift.w / 2, drift.y + drift.h / 2 + 16, 11, '#cfd3da', 'center', 700, 'middle');
 }
 
 function drawMinimap() {
