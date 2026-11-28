@@ -23,53 +23,42 @@ canvas.addEventListener('mousedown', (e) => { const [x, y] = toGame(e.clientX, e
 // ---------- 터치 조작 (터치 기기에서만 표시) ----------
 const touchKeys = {};
 let isTouch = false;
-// 모바일 조작: 왼쪽 = 드리프트 버튼,  오른쪽 = 조그셔틀(조이스틱) 방향키
+// 모바일 조작: 왼쪽 = 가속 / 드리프트 / 후진,  오른쪽 = 긴 좌·우회전 바 (누른 위치로 회전 각도 조절)
 const TOUCH_CODES = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 function touchButtons() {
   const by = VH - 30;
   return [
-    { code: 'Space', label: '드리프트', x: 16, y: by - 150, w: 140, h: 150, sub: '길게: 스핀' },
+    { code: 'ArrowUp',   label: '가속',     x: 16,  y: by - 170, w: 92, h: 170 },
+    { code: 'Space',     label: '드리프트', x: 116, y: by - 170, w: 84, h: 100, sub: '길게: 스핀' },
+    { code: 'ArrowDown', label: '후진',     x: 116, y: by - 62,  w: 84, h: 62 },
   ];
 }
-// 조이스틱: 기본 위치는 오른쪽 아래, 오른쪽 하단 영역 어디를 눌러도 그 자리에서 시작
-const joy = { id: null, cx: 0, cy: 0, kx: 0, ky: 0, r: 64 };
-function joyHome() { return [VW - 16 - 90, VH - 30 - 90]; }
-function joyZone(x, y) { return x > VW * 0.5 && y > VH * 0.35; }
+// 회전 바: 가운데 → 바깥쪽으로 갈수록 크게 꺾임
+function steerBar() {
+  const by = VH - 30, x = 216, w = VW - 16 - x, h = 120;
+  return { x, y: by - h, w, h, cx: x + w / 2 };
+}
+const STEER_MIN = 0.25;   // 가운데 쪽 끝을 눌렀을 때의 조향량
+let touchSteer = 0;       // -1(최대 좌회전) ~ 1(최대 우회전)
 function updateTouches(e) {
   e.preventDefault();
   isTouch = true;
   for (const c of TOUCH_CODES) touchKeys[c] = false;
-  if (state !== 'play') { joy.id = null; return; }
-  if (e.type === 'touchstart' && joy.id === null) {
-    for (const t of e.changedTouches) {
-      const [x, y] = toGame(t.clientX, t.clientY);
-      if (joyZone(x, y)) { joy.id = t.identifier; joy.cx = x; joy.cy = y; break; }
-    }
-  }
-  let joyAlive = false;
+  touchSteer = 0;
+  if (state !== 'play') return;
+  const bar = steerBar();
   for (const t of e.touches) {
     const [x, y] = toGame(t.clientX, t.clientY);
-    if (t.identifier === joy.id) {
-      joyAlive = true;
-      let dx = x - joy.cx, dy = y - joy.cy;
-      const d = Math.hypot(dx, dy);
-      if (d > joy.r) { dx *= joy.r / d; dy *= joy.r / d; }
-      joy.kx = dx; joy.ky = dy;
-      // 미는 방향 = 차가 향할 방향, 데드존 밖이면 가속 (조향은 car.js 에서 joyVec 로 처리)
-      if (Math.hypot(dx, dy) / joy.r > 0.3) touchKeys.ArrowUp = true;
+    if (x >= bar.x - 12 && x <= bar.x + bar.w + 16 && y >= bar.y - 30 && y <= bar.y + bar.h + 20) {
+      const n = clamp((x - bar.cx) / (bar.w / 2), -1, 1);
+      touchSteer = (Math.sign(n) || 1) * (STEER_MIN + (1 - STEER_MIN) * Math.abs(n));
+      touchKeys[n < 0 ? 'ArrowLeft' : 'ArrowRight'] = true;
       continue;
     }
     for (const b of touchButtons()) {
-      if (x >= b.x - 10 && x <= b.x + b.w + 10 && y >= b.y - 10 && y <= b.y + b.h + 10) touchKeys[b.code] = true;
+      if (x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6) touchKeys[b.code] = true;
     }
   }
-  if (!joyAlive) { joy.id = null; joy.kx = joy.ky = 0; }
-}
-// 조이스틱 방향 (데드존 안이거나 안 누르면 null)
-function joyVec() {
-  if (joy.id === null) return null;
-  const m = Math.hypot(joy.kx, joy.ky) / joy.r;
-  return m > 0.3 ? { x: joy.kx, y: joy.ky, m } : null;
 }
 canvas.addEventListener('touchstart', (e) => {
   updateTouches(e);

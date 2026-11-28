@@ -143,7 +143,7 @@ function drawCarCombo(sx, sy) {
 }
 
 function drawTouchButtons() {
-  drawJoystick();
+  drawSteerBar();
   for (const b of touchButtons()) {
     const on = touchKeys[b.code];
     const accent = b.code === 'Space' ? '127,216,255' : b.code === 'ArrowDown' ? '255,91,77' : b.code === 'ArrowUp' ? '76,217,100' : '232,163,61';
@@ -165,28 +165,28 @@ function drawTouchButtons() {
   }
 }
 
-function drawJoystick() {
-  const active = joy.id !== null;
-  const [hx, hy] = joyHome();
-  const cx = active ? joy.cx : hx, cy = active ? joy.cy : hy, r = joy.r;
-  // 베이스 링
-  ctx.fillStyle = active ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.08)';
-  ctx.beginPath(); ctx.arc(cx, cy, r + 14, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.stroke();
-  // 방향 표시
-  for (const [dx, dy, ch] of [[0, -1, '▲'], [0, 1, '▼'], [-1, 0, '◀'], [1, 0, '▶']]) {
-    hudText(ch, cx + dx * (r + 2), cy + dy * (r + 2), 13, 'rgba(255,255,255,0.4)', 'center', 900, 'middle');
+function drawSteerBar() {
+  const b = steerBar(), half = b.w / 2 - 3;
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? b.x : b.cx + 3;
+    const on = side < 0 ? touchSteer < 0 : touchSteer > 0;
+    // 바깥쪽으로 갈수록 진해지는 그라데이션 = 더 크게 꺾임
+    const g = ctx.createLinearGradient(b.cx, 0, side < 0 ? b.x : b.x + b.w, 0);
+    g.addColorStop(0, on ? 'rgba(232,163,61,0.2)' : 'rgba(255,255,255,0.06)');
+    g.addColorStop(1, on ? 'rgba(232,163,61,0.55)' : 'rgba(255,255,255,0.2)');
+    ctx.fillStyle = g;
+    rrect(ctx, x, b.y, half, b.h, 16); ctx.fill();
+    ctx.strokeStyle = on ? 'rgb(232,163,61)' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
+    rrect(ctx, x, b.y, half, b.h, 16); ctx.stroke();
+    hudText(side < 0 ? '◀' : '▶', x + half / 2, b.y + b.h / 2, 34, '#fff', 'center', 900, 'middle');
   }
-  // 진행 방향 선
-  if (active && (joy.kx || joy.ky)) {
-    ctx.strokeStyle = 'rgba(255,204,51,0.7)'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + joy.kx, cy + joy.ky); ctx.stroke();
+  // 현재 조향 위치 표시
+  if (touchSteer) {
+    const n = Math.sign(touchSteer) * (Math.abs(touchSteer) - STEER_MIN) / (1 - STEER_MIN);
+    const mx = b.cx + n * b.w / 2;
+    ctx.fillStyle = '#ffcc33';
+    ctx.fillRect(mx - 2, b.y + 6, 4, b.h - 12);
   }
-  // 손잡이
-  const kx = cx + (active ? joy.kx : 0), ky = cy + (active ? joy.ky : 0);
-  ctx.fillStyle = active ? 'rgba(232,163,61,0.6)' : 'rgba(255,255,255,0.22)';
-  ctx.beginPath(); ctx.arc(kx, ky, 30, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = active ? 'rgb(232,163,61)' : 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; ctx.stroke();
 }
 
 function drawMinimap() {

@@ -33,15 +33,7 @@ function updateCar(dt) {
   c.braking = (down && vf > 30) || hb;
 
   let sIn = (right ? 1 : 0) - (left ? 1 : 0);
-  // 모바일 조이스틱: 미는 방향으로 차머리를 돌림 (약 30° 이상 차이나면 최대 조향)
-  const jv = ctl && joyVec();
-  if (jv) {
-    let diff = Math.atan2(jv.y, jv.x) - c.a;
-    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    if (Math.abs(diff) > 2.8 && c.joySide) diff = c.joySide * Math.abs(diff);   // 정반대일 때 좌우 떨림 방지
-    c.joySide = Math.sign(diff) || 1;
-    sIn = clamp(diff / 0.5, -1, 1);
-  }
+  if (ctl && touchSteer) sIn = touchSteer;   // 모바일 회전 바: 누른 위치에 따른 아날로그 조향
   c.steer = lerp(c.steer, sIn, Math.min(1, dt * 10));
   let turn = c.steer * CAR.turnRate * clamp(vf / 160, -1, 1) / (1 + Math.abs(vf) / 1400);
   if (hb) turn *= CAR.handbrakeTurn;
