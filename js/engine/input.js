@@ -29,15 +29,16 @@ const TOUCH_CODES = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']
 function touchButtons() {
   const by = VH - 30;
   return [
-    { code: 'ArrowDown', label: '브레이크', x: 16,  y: by - 120, w: 84, h: 120 },
-    { code: 'ArrowUp',   label: '악셀',     x: 112, y: by - 175, w: 70, h: 175 },
+    // 위 = 악셀, 아래 = 브레이크
+    { code: 'ArrowUp',   label: '악셀',     x: 16, y: by - 222, w: 160, h: 120 },
+    { code: 'ArrowDown', label: '브레이크', x: 16, y: by - 92,  w: 160, h: 92 },
   ];
 }
 function steerBar() {
   const by = VH - 30, x = 200, w = VW - 16 - x, h = 175;
   return { x, y: by - h, w, h, cx: x + w / 2 };
 }
-const STEER_MIN = 0.25;    // 가운데 쪽을 눌렀을 때의 조향량
+const STEER_CENTER = 0.15; // 바 반쪽 길이 중 이 비율 안쪽 = 직진 구간 (바깥으로 갈수록 점점 크게 꺾임)
 const DRIFT_ZONE = 0.8;    // 바 반쪽 길이 중 이 비율 바깥 = 드리프트 구간
 let touchSteer = 0;        // -1(최대 좌회전) ~ 1(최대 우회전)
 let touchSteerPos = 0;     // 누른 위치 (-1 ~ 1, 표시용)
@@ -53,7 +54,8 @@ function updateTouches(e) {
     if (x >= bar.x - 8 && x <= bar.x + bar.w + 16 && y >= bar.y - 30 && y <= bar.y + bar.h + 20) {
       const n = clamp((x - bar.cx) / (bar.w / 2), -1, 1), m = Math.abs(n), sg = Math.sign(n) || 1;
       touchSteerPos = n;
-      touchSteer = sg * (STEER_MIN + (1 - STEER_MIN) * Math.min(1, m / DRIFT_ZONE));
+      if (m < STEER_CENTER) continue;   // 가운데 = 직진
+      touchSteer = sg * Math.min(1, (m - STEER_CENTER) / (DRIFT_ZONE - STEER_CENTER));
       touchKeys[n < 0 ? 'ArrowLeft' : 'ArrowRight'] = true;
       if (m >= DRIFT_ZONE) touchKeys.Space = true;   // 끝까지 밀면 드리프트
       continue;

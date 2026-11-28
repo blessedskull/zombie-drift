@@ -203,6 +203,10 @@ function drawSteerWheel() {
   rrect(ctx, b.x, b.y, b.w, b.h, 18); ctx.stroke();
   hudText('◀', b.x + dz + 12, b.y + b.h / 2, 18, 'rgba(255,255,255,0.45)', 'center', 900, 'middle');
   hudText('▶', b.x + b.w - dz - 12, b.y + b.h / 2, 18, 'rgba(255,255,255,0.45)', 'center', 900, 'middle');
+  // 가운데 직진 구간
+  const cw = half * STEER_CENTER;
+  ctx.fillStyle = pos && !touchSteer ? 'rgba(255,204,51,0.22)' : 'rgba(255,255,255,0.06)';
+  ctx.fillRect(b.cx - cw, b.y, cw * 2, b.h);
   // 누른 위치 표시
   if (pos) {
     ctx.fillStyle = drifting ? '#7fd8ff' : '#ffcc33';
