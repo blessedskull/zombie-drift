@@ -181,6 +181,7 @@ function updateZombies(dt) {
           const side = Math.sign(ly) || 1;
           const kvx = pvx * 0.9 + (-fy * side) * hitSp * 0.45;
           const kvy = pvy * 0.9 + (fx * side) * hitSp * 0.45;
+          sfx.ram(Math.min(1, hitSp / 500));   // 차체 충돌음
           killZombie(z, kvx, kvy, hitSp >= EXPLODE_SPEED, true);
           const slow = Math.min(0.6, S.hitSlow * (def.heavy ? 2.5 : 1));
           c.vx *= 1 - slow; c.vy *= 1 - slow;
@@ -195,6 +196,7 @@ function updateZombies(dt) {
           shake = Math.min(18, shake + (z.type === 'tank' ? 6 : 3));
           bloodDecal(z.x, z.y, c.vx, c.vy, false);
           floatText(z.x, z.y - 26, `${Math.ceil(z.hp)}/${z.maxHp}`, '#ffaaaa', 14);
+          sfx.ram(Math.min(1, hitSp / 500));
           sfx.hit();
         }
       } else if (z.type === 'bloater') {

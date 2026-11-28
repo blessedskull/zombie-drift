@@ -28,7 +28,7 @@ function addWeapon(id) {
     const a = rand(Math.PI * 2), s = rand(80, 260);
     particles.push({ x: car.x, y: car.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.3, 0.6), max: 0.6, size: rand(2, 4), color: w.color });
   }
-  sfx.weapon();
+  sfx.equip();
   return true;
 }
 
@@ -291,6 +291,7 @@ function updateShots(dt) {
       if (dx > rr || dx < -rr || dy > rr || dy < -rr || dx * dx + dy * dy > rr * rr) continue;
       if (s.kind === 'ice') {
         const killed = hurtZombie(z, s.dmg, s.vx * 0.2, s.vy * 0.2);
+        sfx.wHit(false);
         if (!killed) { z.freezeT = s.freeze * (ZT[z.type].elite ? 0.35 : 1); z.burnT = 0; }
         for (let i = 0; i < 8; i++) particles.push({ x: s.x, y: s.y, vx: rand(-150, 150), vy: rand(-150, 150), life: 0.35, max: 0.35, size: rand(2, 4), color: '#c8f0ff' });
         s.dead = true;
@@ -298,6 +299,7 @@ function updateShots(dt) {
       }
       if (s.kind === 'bullet') {
         hurtZombie(z, s.dmg, s.vx * 0.5, s.vy * 0.5);
+        sfx.wHit(false);
         blasts.push({ kind: 'spark', x: s.x, y: s.y, r: 10, life: 0.08, max: 0.08 });
         for (let i = 0; i < 6; i++) particles.push({ x: s.x, y: s.y, vx: s.vx * 0.1 + rand(-160, 160), vy: s.vy * 0.1 + rand(-160, 160), life: 0.25, max: 0.25, size: rand(2, 4), color: '#9a1010' });
         for (let i = 0; i < 3; i++) particles.push({ x: s.x, y: s.y, vx: rand(-220, 220), vy: rand(-220, 220), life: 0.15, max: 0.15, size: 2.5, color: '#ffe08a', glow: true });
@@ -320,6 +322,7 @@ function updateHarpoon(s, px, py) {
     if (qx * qx + qy * qy > rr * rr) continue;
     s.hit.add(z);
     hurtZombie(z, s.dmg, (s.vx / sp) * 520, (s.vy / sp) * 520, 0.9);
+    sfx.wHit(true);
     bloodDecal(z.x, z.y, s.vx, s.vy, false);
     for (let i = 0; i < 6; i++) particles.push({ x: z.x, y: z.y, vx: s.vx * 0.15 + rand(-120, 120), vy: s.vy * 0.15 + rand(-120, 120), life: 0.3, max: 0.3, size: rand(2, 4), color: '#8a1414' });
   }

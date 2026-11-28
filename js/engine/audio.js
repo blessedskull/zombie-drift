@@ -9,6 +9,7 @@ const sfx = (() => {
   let engOsc, engOsc2, engFilter, engGain, skidFilter, skidGain;
   let muted = localStorage.getItem('zd_mute') === '1';
   const last = {};
+  const rand = (a, b) => a + Math.random() * (b - a);
 
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -98,11 +99,49 @@ const sfx = (() => {
       skidFilter.frequency.setTargetAtTime(1400 + speed * 0.9, t, 0.1);
     },
 
-    hit()    { if (!ok('hit', 35)) return; tone(120, 0.13, { gain: 0.5, freqEnd: 45 }); noise(0.09, { freq: 900, gain: 0.3 }); },
-    splat()  { if (!ok('splat', 45)) return; noise(0.28, { freq: 1800, freqEnd: 250, gain: 0.55 }); tone(85, 0.16, { gain: 0.45, freqEnd: 38 }); },
+    // 타격: 킥(저음 펀치) + 순간 클릭 + 살덩이 퍽
+    hit() {
+      if (!ok('hit', 35)) return;
+      const v = rand(0.85, 1.15);
+      tone(170 * v, 0.17, { gain: 0.75, freqEnd: 40, attack: 0.001 });
+      noise(0.018, { type: 'highpass', freq: 2800, gain: 0.5, attack: 0.001 });
+      noise(0.13, { type: 'bandpass', freq: 750 * v, freqEnd: 260, q: 1.3, gain: 0.5 });
+    },
+    // 무기 탄환/작살이 꽂히는 소리 (짧고 단단하게)
+    wHit(heavy) {
+      if (!ok('whit', 45)) return;
+      const v = rand(0.9, 1.1);
+      noise(0.012, { type: 'highpass', freq: 4000, gain: 0.35, attack: 0.001 });
+      noise(0.06, { type: 'bandpass', freq: 1400 * v, freqEnd: 500, q: 2, gain: heavy ? 0.45 : 0.3 });
+      tone((heavy ? 150 : 230) * v, heavy ? 0.12 : 0.07, { gain: heavy ? 0.5 : 0.3, freqEnd: 60, attack: 0.001 });
+    },
+    // 차체로 들이받음: 둔탁한 쿵 + 철판 울림
+    ram(k = 1) {
+      if (!ok('ram', 40)) return;
+      tone(95, 0.24, { gain: 0.6 + 0.3 * k, freqEnd: 28, attack: 0.001 });
+      noise(0.02, { type: 'highpass', freq: 2200, gain: 0.5, attack: 0.001 });
+      tone(310, 0.12, { type: 'square', gain: 0.09, freqEnd: 150 });
+      tone(523, 0.18, { type: 'triangle', gain: 0.07, freqEnd: 470 });
+      noise(0.16, { type: 'bandpass', freq: 1100, freqEnd: 400, q: 0.9, gain: 0.3 + 0.2 * k });
+    },
+    splat()  {
+      if (!ok('splat', 45)) return;
+      tone(120, 0.22, { gain: 0.8, freqEnd: 30, attack: 0.001 });
+      noise(0.3, { freq: 2000, freqEnd: 220, gain: 0.6 });
+      noise(0.07, { type: 'bandpass', freq: 3200, q: 3, gain: 0.4, delay: 0.012 });   // 뼈 부서지는 소리
+      noise(0.05, { type: 'bandpass', freq: 2400, q: 3, gain: 0.3, delay: 0.05 });
+    },
     stone()  { if (!ok('stone', 50)) return; noise(0.13, { type: 'bandpass', freq: 2600, q: 2, gain: 0.35 }); tone(340, 0.07, { type: 'triangle', gain: 0.15, freqEnd: 170 }); },
     boom()   { if (!ok('boom', 60)) return; noise(0.9, { freq: 900, freqEnd: 60, gain: 0.9 }); tone(62, 0.6, { gain: 0.6, freqEnd: 24 }); },
-    crash(v) { if (!ok('crash', 150)) return; const k = Math.min(1, v / 500); noise(0.3, { type: 'bandpass', freq: 1100, q: 0.8, gain: 0.25 + 0.4 * k }); tone(70, 0.2, { gain: 0.1 + 0.4 * k, freqEnd: 35 }); },
+    crash(v) {
+      if (!ok('crash', 150)) return;
+      const k = Math.min(1, v / 500);
+      tone(80, 0.3, { gain: 0.3 + 0.6 * k, freqEnd: 26, attack: 0.001 });            // 쿵
+      noise(0.025, { type: 'highpass', freq: 2000, gain: 0.3 + 0.3 * k, attack: 0.001 });
+      noise(0.4, { type: 'bandpass', freq: 1100, freqEnd: 350, q: 0.8, gain: 0.3 + 0.45 * k });
+      [347, 513, 781].forEach((f) => tone(f * rand(0.95, 1.05), 0.35 + 0.3 * k, { type: 'triangle', gain: 0.03 + 0.07 * k, freqEnd: f * 0.85 }));   // 철판 울림
+      if (k > 0.5) noise(0.25, { type: 'highpass', freq: 4500, gain: 0.15 * k, delay: 0.03 });   // 파편
+    },
     spit()   { if (!ok('spit', 80)) return; noise(0.16, { type: 'bandpass', freq: 600, freqEnd: 1900, q: 3, gain: 0.25 }); },
     acid()   { if (!ok('acid', 80)) return; noise(0.35, { type: 'highpass', freq: 2200, gain: 0.3 }); tone(210, 0.2, { type: 'square', gain: 0.1, freqEnd: 90 }); },
     hurt()   { if (!ok('hurt', 320)) return; noise(0.1, { type: 'bandpass', freq: 3000, q: 4, gain: 0.2 }); tone(150, 0.1, { type: 'square', gain: 0.08, freqEnd: 110 }); },
@@ -119,7 +158,17 @@ const sfx = (() => {
     saw()     { if (!ok('saw', 90)) return; noise(0.08, { type: 'highpass', freq: 3500, gain: 0.15 }); tone(900, 0.06, { type: 'sawtooth', gain: 0.04, freqEnd: 600 }); },
     launch()  { if (!ok('launch', 80)) return; noise(0.12, { freq: 600, freqEnd: 200, gain: 0.3 }); tone(120, 0.1, { gain: 0.2, freqEnd: 60 }); },
     harpoon() { if (!ok('harpoon', 80)) return; tone(700, 0.15, { type: 'triangle', gain: 0.15, freqEnd: 250 }); noise(0.06, { type: 'highpass', freq: 3000, gain: 0.12 }); },
-    weapon()  { if (!ok()) return; [440, 660, 880, 1320].forEach((f, i) => tone(f, 0.1, { type: 'square', gain: 0.12, delay: i * 0.06 })); },
+    // 무기 장착: 찰-칵 (걸쇠 + 잠김) + 짧은 확인음
+    equip() {
+      if (!ok()) return;
+      noise(0.02, { type: 'highpass', freq: 3200, gain: 0.55, attack: 0.001 });
+      tone(1900, 0.03, { type: 'square', gain: 0.1, freqEnd: 900 });
+      noise(0.045, { type: 'bandpass', freq: 2300, q: 6, gain: 0.6, attack: 0.001, delay: 0.085 });
+      tone(380, 0.09, { type: 'triangle', gain: 0.3, freqEnd: 240, attack: 0.001, delay: 0.085 });
+      tone(2700, 0.15, { type: 'triangle', gain: 0.06, delay: 0.09 });
+      tone(880, 0.1, { type: 'triangle', gain: 0.12, delay: 0.2 });
+      tone(1320, 0.16, { type: 'triangle', gain: 0.12, delay: 0.27 });
+    },
     flame()   { if (!ok('flame', 110)) return; noise(0.16, { freq: 900, freqEnd: 400, gain: 0.18 }); },
     freeze()  { if (!ok('freeze', 70)) return; tone(1800, 0.12, { type: 'sine', gain: 0.1, freqEnd: 2600 }); noise(0.08, { type: 'highpass', freq: 5000, gain: 0.1 }); },
     shatter() { if (!ok('shatter', 50)) return; noise(0.25, { type: 'highpass', freq: 3000, gain: 0.35 }); tone(2400, 0.1, { type: 'triangle', gain: 0.1, freqEnd: 1200 }); },
