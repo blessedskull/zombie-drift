@@ -143,50 +143,91 @@ function drawCarCombo(sx, sy) {
 }
 
 function drawTouchButtons() {
-  drawSteerBar();
-  for (const b of touchButtons()) {
-    const on = touchKeys[b.code];
-    const accent = b.code === 'Space' ? '127,216,255' : b.code === 'ArrowDown' ? '255,91,77' : b.code === 'ArrowUp' ? '76,217,100' : '232,163,61';
-    ctx.fillStyle = on ? `rgba(${accent},0.45)` : 'rgba(255,255,255,0.12)';
-    rrect(ctx, b.x, b.y, b.w, b.h, 16); ctx.fill();
-    if (b.code === 'Space' && car.spinK > 0) {   // 길게 누를수록 아래에서 차오르는 스핀 게이지
-      const fh = b.h * car.spinK;
-      ctx.save(); rrect(ctx, b.x, b.y, b.w, b.h, 16); ctx.clip();
-      ctx.fillStyle = car.spinK >= 1 ? 'rgba(255,127,216,0.55)' : 'rgba(183,140,255,0.45)';
-      ctx.fillRect(b.x, b.y + b.h - fh, b.w, fh);
-      ctx.restore();
-    }
-    ctx.strokeStyle = on ? `rgb(${accent})` : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
-    rrect(ctx, b.x, b.y, b.w, b.h, 16); ctx.stroke();
-    const big = b.label.length <= 1;
-    const cy = b.y + b.h / 2 - (b.sub ? 8 : 0);
-    hudText(b.label, b.x + b.w / 2, cy, big ? 38 : 16, '#fff', 'center', 900, 'middle');
-    if (b.sub) hudText(b.sub, b.x + b.w / 2, cy + 20, 10, '#cfd3da', 'center', 700, 'middle');
-  }
+  drawSteerWheel();
+  for (const b of touchButtons()) drawPedal(b, touchKeys[b.code]);
 }
 
-function drawSteerBar() {
-  const b = steerBar(), half = b.w / 2 - 3;
+// 페달: 위가 살짝 좁은 금속판 + 고무 미끄럼방지 홈. 밟으면 눌려 들어감
+function drawPedal(b, on) {
+  const accent = b.code === 'ArrowUp' ? '76,217,100' : '255,91,77';
+  const press = on ? 5 : 0, inset = b.w * 0.12;
+  const x = b.x + (on ? 2 : 0), y = b.y + press, w = b.w - (on ? 4 : 0), h = b.h - press;
+  const shape = () => {
+    ctx.beginPath();
+    ctx.moveTo(x + inset, y); ctx.lineTo(x + w - inset, y);
+    ctx.quadraticCurveTo(x + w - inset * 0.3, y, x + w - inset * 0.3 + 0.01, y + 10);
+    ctx.lineTo(x + w, y + h - 12); ctx.quadraticCurveTo(x + w, y + h, x + w - 12, y + h);
+    ctx.lineTo(x + 12, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - 12);
+    ctx.lineTo(x + inset * 0.3, y + 10); ctx.quadraticCurveTo(x + inset * 0.3, y, x + inset, y);
+    ctx.closePath();
+  };
+  // 그림자
+  if (!on) { ctx.save(); ctx.translate(0, 5); shape(); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill(); ctx.restore(); }
+  // 금속판
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, on ? '#5a5f66' : '#80868f'); g.addColorStop(0.5, on ? '#3a3e44' : '#4d5259'); g.addColorStop(1, '#25282c');
+  ctx.globalAlpha = 0.85; shape(); ctx.fillStyle = g; ctx.fill(); ctx.globalAlpha = 1;
+  // 고무 홈
+  ctx.save(); shape(); ctx.clip();
+  ctx.fillStyle = 'rgba(15,15,18,0.75)';
+  for (let ry = y + 14; ry < y + h - 26; ry += 12) rrect(ctx, x + 10, ry, w - 20, 6, 3), ctx.fill();
+  if (on) { ctx.fillStyle = `rgba(${accent},0.25)`; ctx.fillRect(x, y, w, h); }
+  ctx.restore();
+  shape(); ctx.strokeStyle = on ? `rgb(${accent})` : 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2; ctx.stroke();
+  hudText(b.label, x + w / 2, y + h - 13, 12, on ? `rgb(${accent})` : '#e8eaee', 'center', 900, 'middle');
+}
+
+// 핸들: 누른 위치만큼 돌아감. 양 끝은 드리프트 구간
+function drawSteerWheel() {
+  const b = steerBar(), half = b.w / 2, dz = half * (1 - DRIFT_ZONE);
+  const pos = touchSteerPos, drifting = touchKeys.Space && pos !== 0;
+  // 터치 영역 바탕 + 양끝 드리프트 구간
+  ctx.fillStyle = 'rgba(255,255,255,0.07)';
+  rrect(ctx, b.x, b.y, b.w, b.h, 18); ctx.fill();
   for (const side of [-1, 1]) {
-    const x = side < 0 ? b.x : b.cx + 3;
-    const on = side < 0 ? touchSteer < 0 : touchSteer > 0;
-    // 바깥쪽으로 갈수록 진해지는 그라데이션 = 더 크게 꺾임
-    const g = ctx.createLinearGradient(b.cx, 0, side < 0 ? b.x : b.x + b.w, 0);
-    g.addColorStop(0, on ? 'rgba(232,163,61,0.2)' : 'rgba(255,255,255,0.06)');
-    g.addColorStop(1, on ? 'rgba(232,163,61,0.55)' : 'rgba(255,255,255,0.2)');
-    ctx.fillStyle = g;
-    rrect(ctx, x, b.y, half, b.h, 16); ctx.fill();
-    ctx.strokeStyle = on ? 'rgb(232,163,61)' : 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
-    rrect(ctx, x, b.y, half, b.h, 16); ctx.stroke();
-    hudText(side < 0 ? '◀' : '▶', x + half / 2, b.y + b.h / 2, 34, '#fff', 'center', 900, 'middle');
+    const zx = side < 0 ? b.x : b.x + b.w - dz, act = drifting && Math.sign(pos) === side;
+    ctx.save(); rrect(ctx, b.x, b.y, b.w, b.h, 18); ctx.clip();
+    ctx.fillStyle = act ? 'rgba(127,216,255,0.4)' : 'rgba(127,216,255,0.13)';
+    ctx.fillRect(zx, b.y, dz, b.h);
+    if (act && car.spinK > 0) {   // 계속 밀고 있으면 아래에서 차오르는 스핀 게이지
+      const fh = b.h * car.spinK;
+      ctx.fillStyle = car.spinK >= 1 ? 'rgba(255,127,216,0.6)' : 'rgba(183,140,255,0.5)';
+      ctx.fillRect(zx, b.y + b.h - fh, dz, fh);
+    }
+    ctx.restore();
+    ctx.save(); ctx.translate(zx + dz / 2, b.y + b.h / 2); ctx.rotate(side * Math.PI / 2);
+    hudText('드리프트', 0, 0, 10, act ? '#fff' : 'rgba(200,236,255,0.75)', 'center', 900, 'middle');
+    ctx.restore();
   }
-  // 현재 조향 위치 표시
-  if (touchSteer) {
-    const n = Math.sign(touchSteer) * (Math.abs(touchSteer) - STEER_MIN) / (1 - STEER_MIN);
-    const mx = b.cx + n * b.w / 2;
-    ctx.fillStyle = '#ffcc33';
-    ctx.fillRect(mx - 2, b.y + 6, 4, b.h - 12);
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 2;
+  rrect(ctx, b.x, b.y, b.w, b.h, 18); ctx.stroke();
+  hudText('◀', b.x + dz + 12, b.y + b.h / 2, 18, 'rgba(255,255,255,0.45)', 'center', 900, 'middle');
+  hudText('▶', b.x + b.w - dz - 12, b.y + b.h / 2, 18, 'rgba(255,255,255,0.45)', 'center', 900, 'middle');
+  // 누른 위치 표시
+  if (pos) {
+    ctx.fillStyle = drifting ? '#7fd8ff' : '#ffcc33';
+    ctx.fillRect(b.cx + pos * half - 2, b.y + 8, 4, b.h - 16);
   }
+  // 핸들 본체
+  const cx = b.cx, cy = b.y + b.h / 2, R = Math.min(half - dz - 26, b.h / 2 - 14);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(touchSteer * Math.PI * 0.5 + (drifting ? Math.sign(pos) * 0.35 : 0));
+  ctx.globalAlpha = 0.9;
+  // 스포크 (좌·우·아래)
+  ctx.strokeStyle = '#3a3d42'; ctx.lineCap = 'round'; ctx.lineWidth = 10;
+  for (const a of [Math.PI, 0, Math.PI / 2]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * R, Math.sin(a) * R); ctx.stroke(); }
+  // 림
+  ctx.strokeStyle = '#1e2024'; ctx.lineWidth = 13; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = pos ? (drifting ? 'rgba(127,216,255,0.8)' : 'rgba(232,163,61,0.8)') : 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, R + 6, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, R - 6, 0, Math.PI * 2); ctx.stroke();
+  // 12시 방향 표시
+  ctx.strokeStyle = '#ffcc33'; ctx.lineWidth = 13; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.arc(0, 0, R, -Math.PI / 2 - 0.12, -Math.PI / 2 + 0.12); ctx.stroke();
+  // 허브
+  ctx.fillStyle = '#2a2d32'; ctx.beginPath(); ctx.arc(0, 0, R * 0.32, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+  ctx.lineCap = 'butt';
 }
 
 function drawMinimap() {
