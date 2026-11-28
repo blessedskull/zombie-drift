@@ -23,19 +23,19 @@ canvas.addEventListener('mousedown', (e) => { const [x, y] = toGame(e.clientX, e
 // ---------- 터치 조작 (터치 기기에서만 표시) ----------
 const touchKeys = {};
 let isTouch = false;
-// 모바일 조작: 화면 하단 전체 = 핸들 (누른 위치로 회전 각도 조절),  그 위 왼쪽 = 악셀·브레이크 (세로 배치)
+// 모바일 조작: 왼쪽 = 악셀·브레이크 (세로 배치),  오른쪽 = 핸들 (누른 위치로 회전 각도 조절)
 //   좌우 끝(드리프트 구간)까지 밀면 최대 조향 + 드리프트 키를 누른 것과 같음
 const TOUCH_CODES = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 function touchButtons() {
-  const top = steerBar().y - 12;   // 핸들 바로 위
+  const by = VH - 30;
   return [
-    // 위 = 악셀, 아래 = 브레이크
-    { code: 'ArrowUp',   label: '악셀',     x: 16, y: top - 200, w: 120, h: 115 },
-    { code: 'ArrowDown', label: '브레이크', x: 16, y: top - 78,  w: 120, h: 78 },
+    // 위 = 악셀, 아래 = 브레이크 (작게)
+    { code: 'ArrowUp',   label: '악셀',     x: 16, y: by - 215, w: 160, h: 140 },
+    { code: 'ArrowDown', label: '브레이크', x: 36, y: by - 64,  w: 120, h: 64 },
   ];
 }
 function steerBar() {
-  const by = VH - 30, x = 16, w = VW - 32, h = 150;
+  const by = VH - 30, x = 200, w = VW - 16 - x, h = 175;
   return { x, y: by - h, w, h, cx: x + w / 2 };
 }
 const STEER_CENTER = 0.15; // 바 반쪽 길이 중 이 비율 안쪽 = 직진 구간 (바깥으로 갈수록 점점 크게 꺾임)
