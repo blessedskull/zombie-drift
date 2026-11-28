@@ -154,20 +154,33 @@ const sfx = (() => {
     },
     xp()     { if (!ok('xp', 40)) return; tone(1200 + Math.random() * 300, 0.06, { type: 'triangle', gain: 0.08 }); },
     levelUp() { if (!ok()) return; [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i === 4 ? 0.4 : 0.12, { type: 'triangle', gain: 0.2, delay: i * 0.07 })); },
-    shoot()   { if (!ok('shoot', 55)) return; noise(0.05, { type: 'bandpass', freq: 2500, q: 1.5, gain: 0.16 }); tone(180, 0.04, { type: 'square', gain: 0.05, freqEnd: 90 }); },
+    // 머신건 "따": 총구 폭발음(저음 펀치) + 날카로운 크랙
+    shoot()   {
+      if (!ok('shoot', 55)) return;
+      const v = rand(0.92, 1.08);
+      noise(0.012, { type: 'highpass', freq: 3000, gain: 0.55, attack: 0.001 });
+      noise(0.07, { type: 'bandpass', freq: 1700 * v, freqEnd: 700, q: 1, gain: 0.55, attack: 0.001 });
+      tone(240 * v, 0.07, { type: 'square', gain: 0.14, freqEnd: 80, attack: 0.001 });
+      tone(130 * v, 0.08, { gain: 0.5, freqEnd: 45, attack: 0.001 });
+    },
     saw()     { if (!ok('saw', 90)) return; noise(0.08, { type: 'highpass', freq: 3500, gain: 0.15 }); tone(900, 0.06, { type: 'sawtooth', gain: 0.04, freqEnd: 600 }); },
     launch()  { if (!ok('launch', 80)) return; noise(0.12, { freq: 600, freqEnd: 200, gain: 0.3 }); tone(120, 0.1, { gain: 0.2, freqEnd: 60 }); },
     harpoon() { if (!ok('harpoon', 80)) return; tone(700, 0.15, { type: 'triangle', gain: 0.15, freqEnd: 250 }); noise(0.06, { type: 'highpass', freq: 3000, gain: 0.12 }); },
-    // 무기 장착: 찰-칵 (걸쇠 + 잠김) + 짧은 확인음
+    // 무기 장착: "찰-칵" (금속 미끄러짐 → 걸쇠 잠김) + 짧은 확인음
     equip() {
       if (!ok()) return;
-      noise(0.02, { type: 'highpass', freq: 3200, gain: 0.55, attack: 0.001 });
-      tone(1900, 0.03, { type: 'square', gain: 0.1, freqEnd: 900 });
-      noise(0.045, { type: 'bandpass', freq: 2300, q: 6, gain: 0.6, attack: 0.001, delay: 0.085 });
-      tone(380, 0.09, { type: 'triangle', gain: 0.3, freqEnd: 240, attack: 0.001, delay: 0.085 });
-      tone(2700, 0.15, { type: 'triangle', gain: 0.06, delay: 0.09 });
-      tone(880, 0.1, { type: 'triangle', gain: 0.12, delay: 0.2 });
-      tone(1320, 0.16, { type: 'triangle', gain: 0.12, delay: 0.27 });
+      // 찰: 금속이 미끄러지는 소리
+      noise(0.08, { type: 'bandpass', freq: 2400, freqEnd: 4200, q: 4, gain: 0.7, attack: 0.002 });
+      tone(1250, 0.05, { type: 'square', gain: 0.12, freqEnd: 1600 });
+      // 칵: 걸쇠가 딱 걸리며 잠김
+      const d = 0.12;
+      noise(0.03, { type: 'highpass', freq: 1500, gain: 0.9, attack: 0.001, delay: d });
+      noise(0.09, { type: 'bandpass', freq: 1800, q: 12, gain: 0.9, attack: 0.001, delay: d });
+      tone(950, 0.06, { type: 'square', gain: 0.25, freqEnd: 480, attack: 0.001, delay: d });
+      tone(170, 0.12, { gain: 0.65, freqEnd: 60, attack: 0.001, delay: d });
+      // 확인음
+      tone(880, 0.09, { type: 'triangle', gain: 0.1, delay: 0.28 });
+      tone(1320, 0.14, { type: 'triangle', gain: 0.1, delay: 0.34 });
     },
     flame()   { if (!ok('flame', 110)) return; noise(0.16, { freq: 900, freqEnd: 400, gain: 0.18 }); },
     freeze()  { if (!ok('freeze', 70)) return; tone(1800, 0.12, { type: 'sine', gain: 0.1, freqEnd: 2600 }); noise(0.08, { type: 'highpass', freq: 5000, gain: 0.1 }); },
