@@ -143,6 +143,7 @@ function drawCarCombo(sx, sy) {
 }
 
 function drawTouchButtons() {
+  drawJoystick();
   for (const b of touchButtons()) {
     const on = touchKeys[b.code];
     const accent = b.code === 'Space' ? '127,216,255' : b.code === 'ArrowDown' ? '255,91,77' : b.code === 'ArrowUp' ? '76,217,100' : '232,163,61';
@@ -162,6 +163,26 @@ function drawTouchButtons() {
     hudText(b.label, b.x + b.w / 2, cy, big ? 38 : 16, '#fff', 'center', 900, 'middle');
     if (b.sub) hudText(b.sub, b.x + b.w / 2, cy + 20, 10, '#cfd3da', 'center', 700, 'middle');
   }
+}
+
+function drawJoystick() {
+  const active = joy.id !== null;
+  const [hx, hy] = joyHome();
+  const cx = active ? joy.cx : hx, cy = active ? joy.cy : hy, r = joy.r;
+  // 베이스 링
+  ctx.fillStyle = active ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.08)';
+  ctx.beginPath(); ctx.arc(cx, cy, r + 14, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+  // 방향 표시 (눌린 방향은 강조)
+  const dirs = [['ArrowUp', 0, -1, '▲'], ['ArrowDown', 0, 1, '▼'], ['ArrowLeft', -1, 0, '◀'], ['ArrowRight', 1, 0, '▶']];
+  for (const [code, dx, dy, ch] of dirs) {
+    hudText(ch, cx + dx * (r + 2), cy + dy * (r + 2), 13, touchKeys[code] ? '#ffcc33' : 'rgba(255,255,255,0.5)', 'center', 900, 'middle');
+  }
+  // 손잡이
+  const kx = cx + (active ? joy.kx : 0), ky = cy + (active ? joy.ky : 0);
+  ctx.fillStyle = active ? 'rgba(232,163,61,0.6)' : 'rgba(255,255,255,0.22)';
+  ctx.beginPath(); ctx.arc(kx, ky, 30, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = active ? 'rgb(232,163,61)' : 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; ctx.stroke();
 }
 
 function drawMinimap() {

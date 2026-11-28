@@ -23,31 +23,50 @@ canvas.addEventListener('mousedown', (e) => { const [x, y] = toGame(e.clientX, e
 // ---------- 터치 조작 (터치 기기에서만 표시) ----------
 const touchKeys = {};
 let isTouch = false;
-// 모바일 조작: 왼쪽 = 가속 / 브레이크 / 드리프트,  오른쪽 = 좌우 핸들
+// 모바일 조작: 왼쪽 = 드리프트 버튼,  오른쪽 = 조그셔틀(조이스틱) 방향키
 const TOUCH_CODES = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 function touchButtons() {
   const by = VH - 30;
   return [
-    // 왼쪽 (왼손 엄지)
-    { code: 'ArrowUp',    label: '가속',     x: 16,           y: by - 170, w: 104, h: 170 },
-    { code: 'Space',      label: '드리프트', x: 128,          y: by - 170, w: 92,  h: 100, sub: '길게: 스핀' },
-    { code: 'ArrowDown',  label: '브레이크', x: 128,          y: by - 62,  w: 92,  h: 62 },
-    // 오른쪽 (오른손 엄지)
-    { code: 'ArrowLeft',  label: '◀',        x: VW - 16 - 200, y: by - 130, w: 96,  h: 130 },
-    { code: 'ArrowRight', label: '▶',        x: VW - 16 - 96,  y: by - 130, w: 96,  h: 130 },
+    { code: 'Space', label: '드리프트', x: 16, y: by - 150, w: 140, h: 150, sub: '길게: 스핀' },
   ];
 }
+// 조이스틱: 기본 위치는 오른쪽 아래, 오른쪽 하단 영역 어디를 눌러도 그 자리에서 시작
+const joy = { id: null, cx: 0, cy: 0, kx: 0, ky: 0, r: 64 };
+function joyHome() { return [VW - 16 - 90, VH - 30 - 90]; }
+function joyZone(x, y) { return x > VW * 0.5 && y > VH * 0.35; }
 function updateTouches(e) {
   e.preventDefault();
   isTouch = true;
   for (const c of TOUCH_CODES) touchKeys[c] = false;
-  if (state !== 'play') return;
-  for (const t of e.touches) {
-    const [x, y] = toGame(t.clientX, t.clientY);
-    for (const b of touchButtons()) {
-      if (x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6) touchKeys[b.code] = true;
+  if (state !== 'play') { joy.id = null; return; }
+  if (e.type === 'touchstart' && joy.id === null) {
+    for (const t of e.changedTouches) {
+      const [x, y] = toGame(t.clientX, t.clientY);
+      if (joyZone(x, y)) { joy.id = t.identifier; joy.cx = x; joy.cy = y; break; }
     }
   }
+  let joyAlive = false;
+  for (const t of e.touches) {
+    const [x, y] = toGame(t.clientX, t.clientY);
+    if (t.identifier === joy.id) {
+      joyAlive = true;
+      let dx = x - joy.cx, dy = y - joy.cy;
+      const d = Math.hypot(dx, dy);
+      if (d > joy.r) { dx *= joy.r / d; dy *= joy.r / d; }
+      joy.kx = dx; joy.ky = dy;
+      const nx = dx / joy.r, ny = dy / joy.r, T = 0.35;   // 데드존 / 8방향 판정
+      if (nx < -T) touchKeys.ArrowLeft = true;
+      if (nx > T) touchKeys.ArrowRight = true;
+      if (ny < -T) touchKeys.ArrowUp = true;
+      if (ny > T) touchKeys.ArrowDown = true;
+      continue;
+    }
+    for (const b of touchButtons()) {
+      if (x >= b.x - 10 && x <= b.x + b.w + 10 && y >= b.y - 10 && y <= b.y + b.h + 10) touchKeys[b.code] = true;
+    }
+  }
+  if (!joyAlive) { joy.id = null; joy.kx = joy.ky = 0; }
 }
 canvas.addEventListener('touchstart', (e) => {
   updateTouches(e);
