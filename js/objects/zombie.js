@@ -164,15 +164,18 @@ function updateZombies(dt) {
       // 접촉점 속도 = 차 속도 + 각속도 × 반경 (스핀 중엔 차체 끝이 좀비를 후려침)
       const pvx = c.vx - c.av * oy, pvy = c.vy + c.av * ox;
       const hitSp = Math.hypot(pvx, pvy);
+      const sawGuard = !!c.weapons.saw;   // 톱니바퀴 장착 중엔 들이받아도 충돌 피해 없음
       if (z.freezeT > 0 && !def.elite && hitSp > 90) {
         shatterZombie(z, pvx, pvy);
-        damageCar(def.ram * 0.3 * S.dmgMul, false);
+        if (!sawGuard) damageCar(def.ram * 0.3 * S.dmgMul, false);
       } else if (hitSp > def.kill && z.hitCd <= 0) {
         z.hp -= S.hitPower; z.hitCd = 0.3; z.flash = 0.1;
-        // 들이받은 차도 충돌 피해
-        const ramDmg = def.ram * RAM_SPEED_MUL(hitSp) * S.dmgMul * PHASE.dmgMul(stats.phase);
-        damageCar(ramDmg, false);
-        if (ramDmg >= 2) floatText(c.x, c.y - 30, `-${Math.round(ramDmg)}`, '#ff6b5b', 15);
+        // 들이받은 차도 충돌 피해 (톱니바퀴 장착 시 면제)
+        if (!sawGuard) {
+          const ramDmg = def.ram * RAM_SPEED_MUL(hitSp) * S.dmgMul * PHASE.dmgMul(stats.phase);
+          damageCar(ramDmg, false);
+          if (ramDmg >= 2) floatText(c.x, c.y - 30, `-${Math.round(ramDmg)}`, '#ff6b5b', 15);
+        }
         if (z.hp <= 0) {
           // 옆으로 튕겨 나가는 방향 = 차 진행 방향 + 측면
           const side = Math.sign(ly) || 1;
