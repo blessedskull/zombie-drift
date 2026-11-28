@@ -173,10 +173,14 @@ function drawJoystick() {
   ctx.fillStyle = active ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.08)';
   ctx.beginPath(); ctx.arc(cx, cy, r + 14, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.stroke();
-  // 방향 표시 (눌린 방향은 강조)
-  const dirs = [['ArrowUp', 0, -1, '▲'], ['ArrowDown', 0, 1, '▼'], ['ArrowLeft', -1, 0, '◀'], ['ArrowRight', 1, 0, '▶']];
-  for (const [code, dx, dy, ch] of dirs) {
-    hudText(ch, cx + dx * (r + 2), cy + dy * (r + 2), 13, touchKeys[code] ? '#ffcc33' : 'rgba(255,255,255,0.5)', 'center', 900, 'middle');
+  // 방향 표시
+  for (const [dx, dy, ch] of [[0, -1, '▲'], [0, 1, '▼'], [-1, 0, '◀'], [1, 0, '▶']]) {
+    hudText(ch, cx + dx * (r + 2), cy + dy * (r + 2), 13, 'rgba(255,255,255,0.4)', 'center', 900, 'middle');
+  }
+  // 진행 방향 선
+  if (active && (joy.kx || joy.ky)) {
+    ctx.strokeStyle = 'rgba(255,204,51,0.7)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + joy.kx, cy + joy.ky); ctx.stroke();
   }
   // 손잡이
   const kx = cx + (active ? joy.kx : 0), ky = cy + (active ? joy.ky : 0);

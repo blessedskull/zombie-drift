@@ -55,11 +55,8 @@ function updateTouches(e) {
       const d = Math.hypot(dx, dy);
       if (d > joy.r) { dx *= joy.r / d; dy *= joy.r / d; }
       joy.kx = dx; joy.ky = dy;
-      const nx = dx / joy.r, ny = dy / joy.r, T = 0.35;   // 데드존 / 8방향 판정
-      if (nx < -T) touchKeys.ArrowLeft = true;
-      if (nx > T) touchKeys.ArrowRight = true;
-      if (ny < -T) touchKeys.ArrowUp = true;
-      if (ny > T) touchKeys.ArrowDown = true;
+      // 미는 방향 = 차가 향할 방향, 데드존 밖이면 가속 (조향은 car.js 에서 joyVec 로 처리)
+      if (Math.hypot(dx, dy) / joy.r > 0.3) touchKeys.ArrowUp = true;
       continue;
     }
     for (const b of touchButtons()) {
@@ -67,6 +64,12 @@ function updateTouches(e) {
     }
   }
   if (!joyAlive) { joy.id = null; joy.kx = joy.ky = 0; }
+}
+// 조이스틱 방향 (데드존 안이거나 안 누르면 null)
+function joyVec() {
+  if (joy.id === null) return null;
+  const m = Math.hypot(joy.kx, joy.ky) / joy.r;
+  return m > 0.3 ? { x: joy.kx, y: joy.ky, m } : null;
 }
 canvas.addEventListener('touchstart', (e) => {
   updateTouches(e);
